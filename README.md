@@ -1,106 +1,107 @@
 # Mtb Comparative Genomics Pipeline
 
-A workflow for analysing Illumina whole-genome sequencing data from *Mycobacterium tuberculosis* isolates. From raw reads, it produces lineage and drug-resistance predictions, a SNP-based phylogeny, and genome-wide mutation calls.
+Analysis of Illumina whole-genome sequencing data from *Mycobacterium tuberculosis* clinical isolates: lineage and drug-resistance prediction, genome-wide mutation calling, and a SNP-based phylogeny.
 
 ![Workflow](docs/workflow.jpg)
 
-## What it does
+## Overview
 
-| Branch | Tool | Output |
+| Step | Tool (version) | Output |
 |---|---|---|
-| Quality control | Trimmomatic [VERSION], FastQC [VERSION] | Trimmed reads, QC reports |
-| Lineage and resistance | TB-Profiler 4.4.1 | Lineage assignment, drug-resistance predictions |
-| Mutation calling | breseq 0.38.1 (Bowtie2 mapping) | Genome-wide mutations relative to the reference |
-| Phylogeny | CSI Phylogeny 1.4 | SNP matrix, phylogenetic tree |
+| Quality control | FastQC, MultiQC | Per-sample and merged QC reports |
+| Adapter trimming | Trimmomatic (Galaxy wrapper 0.38.1) | Trimmed paired-end reads |
+| Lineage and resistance | TB-Profiler 4.4.1 | Lineage, spoligotype, resistance-associated mutations |
+| Mutation calling | breseq 0.38.1 (Bowtie2), polymorphism mode | Genome-wide mutations vs H37Rv |
+| Phylogeny | CSI Phylogeny 1.4 (web server) or Snippy + FastTree (local) | SNP tree (Newick), rooted on *M. canettii* |
+| Visualisation | iTOL v6 | Annotated tree |
 
-## Requirements
-
-- Linux (tested on [DISTRIBUTION, VERSION])
-- [conda](https://docs.conda.io/) or mamba
-- [X] GB RAM and [Y] CPU cores recommended for a 10-isolate run
+The original analysis used the Galaxy platform (usegalaxy.org) for QC and trimming and the CSI Phylogeny web server. This repository gives command-line equivalents so the whole workflow runs on Linux or macOS (or Windows through WSL2).
 
 ## Installation
 
 ```bash
 git clone https://github.com/<your-username>/mtb-comparative-genomics.git
 cd mtb-comparative-genomics
-conda env create -f environment.yml
-conda activate mtb-genomics
+conda env create -f environment_main.yml
+conda env create -f environment_phylo.yml
 ```
 
-## Input
+Two environments are used because the phylogeny tools can conflict with the others. If the solver fails, create each tool in its own environment.
 
-- Paired-end Illumina reads (`<sample>_R1.fastq.gz`, `<sample>_R2.fastq.gz`)
-- A sample sheet at `config/samples.tsv` (one sample ID per line)
-- Reference genome: *M. tuberculosis* H37Rv ([ACCESSION]), placed in `config/reference/`
+## Reference genomes
+
+- *M. tuberculosis* H37Rv: [CONFIRM ACCESSION, e.g. NC_000962.3]
+- Outgroup, *M. canettii*: [ADD STRAIN AND ACCESSION]
+
+```bash
+conda activate mtb-main
+datasets download genome accession GCF_000195955.2 --include genome,gbff --filename H37Rv.zip
+```
+Unzip and save as `config/reference/H37Rv.fasta` and `config/reference/H37Rv.gbff`. See `config/reference/README.md`.
 
 ## Usage
 
-Run the steps in order, or use the wrapper:
+1. Put paired-end reads in `data/reads/` (named `<sample>_R1.fastq.gz`, `<sample>_R2.fastq.gz`).
+2. List the sample IDs in `config/samples.tsv`.
+3. Check settings in `config/params.conf`.
+4. Run:
 
 ```bash
 bash workflow/run_all.sh config/samples.tsv
 ```
 
-| Step | Script | What it does |
-|---|---|---|
-| 1 | `01_qc_trim.sh` | Trimming and FastQC |
-| 2 | `02_tbprofiler.sh` | Lineage and drug-resistance calls |
-| 3 | `03_breseq.sh` | Read mapping, variant calling, variant filtering |
-| 4 | `04_snp_phylogeny.sh` | SNP calling, filtering, tree reconstruction |
-| 5 | `05_merge_summary.R` | Combines results into one per-isolate table |
+Review the MultiQC report (`results/qc/multiqc/`) before interpreting results. In the original dataset, mean Phred score across read files was 36.73.
 
-### QC pass criteria
+## Phylogeny parameters
 
-Samples proceed only if they meet the following:
+| Parameter | Value |
+|---|---|
+| Minimum depth at SNP positions | 10 |
+| Relative depth at SNP positions | 10 |
+| Minimum distance between SNPs (prune) | 10 |
+| Minimum SNP quality | 30 |
+| Minimum read mapping quality | 25 |
+| Minimum Z-score | 1.96 |
 
-- Mean read quality after trimming: Q[ ] or higher
-- Minimum read length after trimming: [ ] bp
-- Mean genome coverage: [ ]x or higher
-
-### Phylogeny settings
-
-- SNP filtering: minimum depth [ ], minimum distance between SNPs [ ] bp, [excluded regions, e.g. PE/PPE genes]
-- Tree method: [e.g. maximum likelihood, model, support values]
-- CSI Phylogeny was run [locally / via the DTU web server]
+These are the CSI Phylogeny 1.4 settings. The local Snippy workflow maps most of them (depth, SNP quality, mapping quality, approximate relative depth), but it has no direct equivalent for pruning or the Z-score filter, so trees may differ slightly. To reproduce the published result exactly, use the CSI Phylogeny web server with the reference, reads and *M. canettii* outgroup, then root and annotate the tree in iTOL.
 
 ## Output
 
 ```
 results/
-  qc/            QC reports
+  qc/            FastQC and MultiQC reports
+  trimmed/       trimmed reads
   tbprofiler/    per-sample lineage and resistance reports
   breseq/        per-sample mutation tables and HTML reports
-  phylogeny/     SNP matrix and tree (Newick)
-  summary.tsv    one row per isolate: lineage, resistance, key mutations
+  phylogeny/     core SNP alignment and tree (Newick)
+  summary.tsv    one row per isolate: lineage, resistance, mutation counts
 ```
-
-An example run on public data is in `results_example/`.
-
-## Test data
-
-`test_data/` contains subsampled public reads. Accessions are listed in `test_data/accessions.txt`. No unpublished or lab-derived data is included in this repository.
 
 ## Limitations
 
-- Short-read mapping is unreliable in repetitive regions (for example PE/PPE genes), so mutations there should be interpreted with caution.
-- TB-Profiler predicts resistance from known mutations. Predictions should be checked against phenotypic drug-susceptibility data where available.
-- breseq marginal predictions need manual review in its HTML output.
+- Short-read mapping is unreliable in repetitive regions (for example PE/PPE genes); interpret mutations there with caution.
+- TB-Profiler predicts resistance from known mutations; compare with phenotypic susceptibility data where available.
+- breseq marginal predictions need manual review in the HTML report.
 
-## Citation and tools
+## Data
 
-Please cite the underlying tools if you use this workflow:
+No sequencing reads or clinical isolate data are included. Test data are public accessions only (see `test_data/`).
 
-- Bolger AM, et al. Trimmomatic: a flexible trimmer for Illumina sequence data. *Bioinformatics* 2014;30:2114-2120.
-- Langmead B, Salzberg SL. Fast gapped-read alignment with Bowtie 2. *Nat Methods* 2012;9:357-359.
-- Deatherage DE, Barrick JE. Identification of mutations in laboratory-evolved microbes from next-generation sequencing data using breseq. *Methods Mol Biol* 2014;1151:165-188.
-- Phelan JE, et al. Integrating informatics tools and portable sequencing technology for rapid detection of resistance to anti-tuberculous drugs. *Genome Med* 2019;11:41.
-- Kaas RS, et al. Solving the problem of comparing whole bacterial genomes across different sequencing platforms. *PLoS One* 2014;9:e104984.
+## Tool references
+
+- Bolger AM, et al. Trimmomatic. *Bioinformatics* 2014;30:2114-2120.
+- Langmead B, Salzberg SL. Bowtie 2. *Nat Methods* 2012;9:357-359.
+- Deatherage DE, Barrick JE. breseq. *Methods Mol Biol* 2014;1151:165-188.
+- Phelan JE, et al. TB-Profiler. *Genome Med* 2019;11:41.
+- Kaas RS, et al. CSI Phylogeny. *PLoS One* 2014;9:e104984.
+- Letunic I, Bork P. iTOL. *Nucleic Acids Res* (cite the version you used).
+- Ewels P, et al. MultiQC. *Bioinformatics* 2016;32:3047-3048.
+- Seemann T. Snippy. https://github.com/tseemann/snippy
 
 ## License
 
-MIT. See `LICENSE`.
+MIT
 
 ## Author
 
-Jahnavi, [your email or LinkedIn]
+Jahnavi, [contact]

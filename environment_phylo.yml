@@ -1,0 +1,8 @@
+name: mtb-phylo
+channels:
+  - conda-forge
+  - bioconda
+  - defaults
+dependencies:
+  - snippy
+  - fasttree

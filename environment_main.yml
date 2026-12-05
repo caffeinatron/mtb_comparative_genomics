@@ -1,0 +1,15 @@
+name: mtb-main
+channels:
+  - conda-forge
+  - bioconda
+  - defaults
+dependencies:
+  - fastqc
+  - multiqc
+  - trimmomatic
+  - tb-profiler=4.4.1
+  - breseq=0.38.1
+  - ncbi-datasets-cli
+  - r-base
+  - r-jsonlite
+  - r-dplyr
