@@ -1,0 +1,9 @@
+*.fastq
+*.fastq.gz
+*.bam
+*.sam
+*.fasta
+*.gbff
+results/
+data/
+*.log
