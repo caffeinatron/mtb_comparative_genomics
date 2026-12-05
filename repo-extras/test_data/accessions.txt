@@ -1,0 +1,3 @@
+# Public SRA run accessions used for testing (one per line)
+# Add 2-3 public M. tuberculosis Illumina paired-end runs, for example:
+# SRRxxxxxxx
