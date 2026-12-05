@@ -2,7 +2,7 @@
 
 Analysis of Illumina whole-genome sequencing data from *Mycobacterium tuberculosis* clinical isolates: lineage and drug-resistance prediction, genome-wide mutation calling, and a SNP-based phylogeny.
 
-![Workflow]
+Workflow
 <img width="1280" height="720" alt="ComparativeGenomicsPipeline" src="https://github.com/user-attachments/assets/18da6577-ce01-4d64-b7fe-4e65f3288d0c" />
 
 
