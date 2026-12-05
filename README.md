@@ -23,7 +23,7 @@ The original analysis used the Galaxy platform (usegalaxy.org) for QC and trimmi
 
 ```bash
 git clone https://github.com/<your-username>/mtb_comparative_genomics.git
-cd mtb-comparative-genomics
+cd mtb_comparative_genomics
 conda env create -f environment_main.yml
 conda env create -f environment_phylo.yml
 ```
