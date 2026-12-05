@@ -104,4 +104,4 @@ MIT
 
 ## Author
 
-Jahnavi, [contact]
+Jahnavi, [jahnavibommidi@gmail.com]
